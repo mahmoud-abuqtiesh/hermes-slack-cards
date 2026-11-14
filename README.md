@@ -33,7 +33,7 @@ The plugin uses what the Hermes Slack setup already has:
 - `chat:write` bot scope, to post the card.
 - Interactivity enabled (Socket Mode is fine). Link buttons open their URL in the browser, but Slack also sends a click event, and the plugin acknowledges it so the button never shows an error. With interactivity off, Slack sends nothing and the buttons still work.
 
-The workspace must support the newer Block Kit blocks the cards use (`layout`, `data_visualization`, `table`, `data_table`).
+The workspace must support the newer Block Kit blocks the cards use (`layout`, `data_visualization`, `data_table`).
 If Slack rejects a block, the tool reports the error and the agent answers in markdown.
 
 ## Hermes config
@@ -75,12 +75,12 @@ When a human has to act, put a bold "Next action: <owner> - <exact action>" line
 | `Card` (root) | Header plus a subtitle line |
 | `Fields` / `Field` | Up to 3 KPI tiles in one row |
 | `Chart` (`bar`, `line`, `area`, `pie`) | Native Slack chart, at most 2 per message |
-| `Table` | Content-sized table; over 20 rows becomes a paged data table |
+| `Table` | Slack `data_table` (stock Chat SDK output) |
 | `Text` (`muted` for footers) | Markdown paragraph or small grey line |
 | `Actions` / `LinkButton` | Buttons that open a URL |
 | `Section`, `Divider`, `Image` | Grouping, separator, image |
 
-KPI tiles, charts and tables are wrapped in one Block Kit `layout` so they share the same width.
+KPI tiles, charts and tables are grouped in one Block Kit `layout` so they share one width.
 Interactive buttons are left out on purpose: use Hermes' clarify tool for choices.
 
 The tool description the agent reads is the json-render catalog (`catalog-prompt.txt`, generated) plus card rules in `__init__.py`: no invented data, status emoji in the title, short chart labels, caveats inside the card, no follow-up message.

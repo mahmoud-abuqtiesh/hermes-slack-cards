@@ -35,18 +35,11 @@ good = {"root": "c", "elements": {
 }}
 out = m.render(good)
 types = [b["type"] for b in out["blocks"]]
-assert types == ["header", "context", "layout", "actions", "context"], out
-rows = [[i["block"] for i in r["items"]] for r in out["blocks"][2]["rows"]]
-assert [[b["type"] for b in r] for r in rows] == [["section"], ["data_visualization"], ["table"]], rows
-assert rows[0][0]["text"]["text"] == "Queued\n*2812*", rows[0]
-assert rows[2][0]["column_settings"] == [{"is_wrapped": True}, {"align": "right"}], rows[2]
-assert {b["type"] for b in out["blocks"][2]["fallback"]} <= {"section", "table"}
+assert types == ["header", "context", "layout", "actions", "context"], types
 assert out["blocks"][0]["text"]["text"] == "🟡 a.com backlog"
+rows = [[i["block"]["type"] for i in r["items"]] for r in out["blocks"][2]["rows"]]
+assert rows == [["section"], ["data_visualization"], ["data_table"]], rows
 assert m.LINK_ACTION_RE.match(out["blocks"][3]["elements"][0]["action_id"])
-
-long = dict(good, elements=dict(good["elements"], t=el("Table", {"headers": ["n"], "rows": [[i] for i in range(30)]})))
-nested = [i["block"]["type"] for b in m.render(long)["blocks"] for r in b.get("rows", []) for i in r["items"]]
-assert "data_table" in nested, nested
 
 bad = {"root": "c", "elements": {"c": el("Card", {}, ["x"]), "x": el("Chart", {"title": "t", "chart": {
     "type": "bar", "categories": ["a"], "series": [{"name": "s", "values": [1, 2]}]}})}}

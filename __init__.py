@@ -20,15 +20,16 @@ CARD_RULES = """\
 CARD RULES (these override the catalog where they differ):
 - Every number, name and link comes from a tool result in this conversation. Never invent or sample data.
 - Card title: a status emoji when the subject has a status (🟢 🟡 🔴), then the subject. Subtitle: scope and time window.
-- Fields: 0-3 short headline KPIs that the chart or table does not already show. They render as tiles in one row. The time window and scope go in the subtitle, coverage and data quality in a muted footer, never in Fields. Skip Fields when the chart or table says it all.
+- Fields: 0-3 short headline KPIs that the chart or table does not already show. The time window and scope go in the subtitle, coverage and data quality in a muted footer, never in Fields. Skip Fields when the chart or table says it all.
 - Chart for a trend over time (line or area, at most 20 points) or a comparison across categories (bar); pie only for shares of a whole. At most 2 charts. Chart titles max 50 chars; category, series and segment labels max 20 chars, so abbreviate them in the chart and keep full names in the table.
-- Table for row data, about 10 rows at most. Right-align numeric columns. Leave out columns that are mostly empty.
+- Never put a Chart and a Table of the same numbers in one card. Pick the chart for a shape or comparison, the table for exact values; use both only when the table has other columns.
+- Table for row data, about 10 rows at most. Right-align numeric columns. Always set a `caption` that differs from any chart title, otherwise Slack shows "Table". Leave out columns that are mostly empty.
 - Numbers are human-scaled: 594M, 1.5 s, 12.7k, not 593,755,017.
 - If data retrieval failed or was partial, say so in the title (🟡 Inconclusive) and never show a healthy status on missing data.
 - LinkButtons point at the exact item (dashboard panel, error, ticket, commit), not a homepage. At most 4.
 - End with a muted Text naming the data sources and window.
 - Caveats and corrections go inside the card as a Text element, never in a follow-up message.
-- After the card posts, your final reply is at most one short line and never repeats or adds to the card."""
+- Call the tool as your first action, with no text before it. After the card posts, your final reply is one sentence with the takeaway or the suggested next step, never "Posted" or "Done", and it never repeats numbers from the card."""
 
 SCHEMA = {
     "name": "slack_card",
@@ -56,8 +57,7 @@ PROMPT_SECTION = (
     "## Slack cards\n"
     "On Slack you can post a native card with the `slack_card` tool (via `tool_call`; read its description "
     "with `tool_describe` first): KPI tiles, charts, a table and link buttons. Use it for structured, scannable "
-    "answers and whenever the user asks for a card. After the card posts, your final reply is at most one "
-    "short line."
+    "answers and whenever the user asks for a card. After the card posts, your final reply is one sentence with the takeaway or next step, never \"Posted\" or \"Done\"."
 )
 
 LINK_ACTION_RE = re.compile(r"^link-")
