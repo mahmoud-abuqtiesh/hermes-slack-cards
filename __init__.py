@@ -147,7 +147,10 @@ def render(spec):
                            f"{': ' + _deps['reason'] if _deps['reason'] else ''}); reply in markdown this time"]}
     elements = spec.get("elements") or {}
     root = elements.get(spec.get("root")) or {}
-    props = root.get("props") or {}
+    props = root.setdefault("props", {}) if isinstance(root.get("props", {}), dict) else {}
+    # A weak model sometimes puts the title on the element instead of in props; Slack then shows no header.
+    if not props.get("title") and isinstance(root.get("title"), str):
+        props["title"] = root.pop("title")
     if isinstance(props.get("title"), str):
         props["title"] = plain_title(props["title"])
     # ponytail: the card rules forbid these, but a weak model writes them anyway; strip, don't reject

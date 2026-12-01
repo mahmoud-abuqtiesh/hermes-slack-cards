@@ -105,6 +105,11 @@ for body in ({"t": el("Text", {"content": "Rollbar timed out, so the window is u
     only_text = {"root": "c", "elements": {"c": el("Card", {"title": "🟡 Inconclusive"}, list(body)), **body}}
     issues = m.render(only_text).get("issues")
     assert issues and "plain text" in issues[0], issues
+# A title placed on the Card element instead of in props still becomes the header.
+misplaced = {"root": "c", "elements": {"c": {"type": "Card", "title": "🟢 Cells", "props": {}, "children": ["t"]},
+                                       "t": el("Table", {"caption": "Cells", "headers": ["Cell"], "rows": [["mq"]]})}}
+out = m.render(misplaced)
+assert out["blocks"][0]["type"] == "header" and out["blocks"][0]["text"]["text"] == "🟢 Cells", out["blocks"][0]
 hooks = {}
 class Ctx:
     def __getattr__(self, name):
