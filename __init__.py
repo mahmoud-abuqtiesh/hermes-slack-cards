@@ -19,17 +19,16 @@ HERE = Path(__file__).parent
 CARD_RULES = """\
 CARD RULES (these override the catalog where they differ):
 - Every number, name and link comes from a tool result in this conversation. Never invent or sample data.
-- Card title: a status emoji when the subject has a status (🟢 🟡 🔴), then the subject. Subtitle: scope and time window.
-- Fields: 0-3 short headline KPIs that the chart or table does not already show. The time window and scope go in the subtitle, coverage and data quality in a muted footer, never in Fields. Skip Fields when the chart or table says it all.
+- Card title: a status emoji when the subject has a status (🟢 🟡 🔴), then the subject, and the time window when it matters. No subtitle.
+- Fields: 0-3 short headline KPIs that the chart or table does not already show. Never put the window, scope, coverage or data quality in Fields. Skip Fields when the chart or table says it all.
 - Chart for a trend over time (line or area, at most 20 points) or a comparison across categories (bar); pie only for shares of a whole. At most 2 charts. Chart titles max 50 chars; category, series and segment labels max 20 chars, so abbreviate them in the chart and keep full names in the table.
 - Never put a Chart and a Table of the same numbers in one card. Pick the chart for a shape or comparison, the table for exact values; use both only when the table has other columns.
-- Table for row data, about 10 rows at most. Right-align numeric columns. Always set a `caption` that differs from any chart title, otherwise Slack shows "Table". Leave out columns that are mostly empty.
+- Table for row data, about 10 rows at most. Right-align numeric columns. Always set a `caption` of one to three words naming the rows, such as "Commits" or "Cells", never the card title or a sentence; without one Slack shows "Table". Cells are plain text: no backticks, bold or markdown links; put links in LinkButtons. Leave out columns that are mostly empty.
 - Numbers are human-scaled: 594M, 1.5 s, 12.7k, not 593,755,017.
 - If data retrieval failed or was partial, say so in the title (🟡 Inconclusive) and never show a healthy status on missing data.
 - LinkButtons point at the exact item (dashboard panel, error, ticket, commit), not a homepage. At most 4.
-- End with a muted Text naming the data sources and window.
-- Caveats and corrections go inside the card as a Text element, never in a follow-up message.
-- Call the tool as your first action, with no text before it. After the card posts, your final reply is one sentence with the takeaway or the suggested next step, never "Posted" or "Done", and it never repeats numbers from the card."""
+- No subtitle and no muted or footer Text: no sources, scope, method, link explanations or caveats.
+- Call the tool as your first action, with no text before it; if you call more tools after the card, write no text with them, since that text posts as its own message. The card is the whole answer: after it posts, your final reply is only its MEDIA: lines when you attach a file, otherwise exactly [SILENT]; any other text is dropped. Only a new message from the user after the card gets a text answer."""
 
 SCHEMA = {
     "name": "slack_card",
@@ -57,7 +56,7 @@ PROMPT_SECTION = (
     "## Slack cards\n"
     "On Slack you can post a native card with the `slack_card` tool (via `tool_call`; read its description "
     "with `tool_describe` first): KPI tiles, charts, a table and link buttons. Use it for structured, scannable "
-    "answers and whenever the user asks for a card. After the card posts, your final reply is one sentence with the takeaway or next step, never \"Posted\" or \"Done\"."
+    "answers and whenever the user asks for a card. The card is the whole answer: after it posts, your final reply is exactly [SILENT]."
 )
 
 LINK_ACTION_RE = re.compile(r"^link-")
@@ -119,14 +118,43 @@ def plain_title(title):
     return SLACK_LINK_RE.sub(lambda m: m.group(2) or m.group(1), title)
 
 
+MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+
+
+def _plain_cells(v):
+    if isinstance(v, list):
+        return [_plain_cells(x) for x in v]
+    if isinstance(v, str):
+        return MD_LINK_RE.sub(r"\1", plain_title(v)).replace("`", "").replace("**", "")
+    return v
+
+
 def render(spec):
     if _deps["state"] != "ready":
         return {"issues": [f"card renderer unavailable (node deps {_deps['state']}"
                            f"{': ' + _deps['reason'] if _deps['reason'] else ''}); reply in markdown this time"]}
-    root = (spec.get("elements") or {}).get(spec.get("root")) or {}
+    elements = spec.get("elements") or {}
+    root = elements.get(spec.get("root")) or {}
     props = root.get("props") or {}
     if isinstance(props.get("title"), str):
         props["title"] = plain_title(props["title"])
+    # ponytail: the card rules forbid these, but a weak model writes them anyway; strip, don't reject
+    props.pop("subtitle", None)
+    muted = {k for k, e in elements.items() if isinstance(e, dict) and e.get("type") == "Text"
+             and (e.get("props") or {}).get("style") == "muted"}
+    for k in muted:
+        del elements[k]
+    for e in elements.values():
+        if not isinstance(e, dict):
+            continue
+        if muted and isinstance(e.get("children"), list):
+            e["children"] = [c for c in e["children"] if c not in muted]
+        if e.get("type") == "Table":
+            t = e.get("props") or {}
+            # data_table cells are raw_text: markdown shows literally
+            for key in ("headers", "rows"):
+                if isinstance(t.get(key), list):
+                    t[key] = _plain_cells(t[key])
     out = subprocess.run([node_bin(), "render.mjs"], cwd=HERE, input=json.dumps(spec), capture_output=True,
                          text=True, timeout=30)
     if out.returncode != 0:
@@ -134,7 +162,7 @@ def render(spec):
     return json.loads(out.stdout)
 
 
-def slack_card(args, **kw):
+def slack_card(args, session_id=None, **kw):
     if get_session_env("HERMES_SESSION_PLATFORM") != "slack":
         return tool_error("slack_card only works in a Slack conversation; reply in markdown instead.")
     channel = get_session_env("HERMES_SESSION_CHAT_ID")
@@ -154,7 +182,47 @@ def slack_card(args, **kw):
         )
     except SlackApiError as e:
         return tool_error(f"Slack rejected the card: {e.response.get('error')} {e.response.get('errors') or ''}")
+    if session_id:
+        _carded[session_id] = resp["ts"]
     return tool_result({"posted": True, "ts": resp["ts"], "channel": channel})
+
+
+# Session id -> ts of the card its current turn posted. The turn's closing text would land in the
+# thread as a second message restating the card, so it becomes Hermes' [SILENT] marker, keeping only
+# MEDIA: lines (an attached file still posts). Hermes keeps [SILENT] quiet only where silence is
+# allowed: platforms.slack.extra.allow_silence, or a shared channel with
+# display.suppress_warning_notifications (Hermes 4ec713d189, 2026-11-03, first tag
+# v0.23.1+canary.20261114T064334Z); elsewhere it posts its "needed a reply" notice instead.
+_carded = {}
+
+
+def _turn_start(session_id=None, **_):
+    _carded.pop(session_id, None)
+
+
+def _steered_after_card(session_id=None, conversation_history=None, **_):
+    # A message the person sends during the turn is steered in as a user row after the card's tool
+    # result; the closing text then answers it, so it must be delivered.
+    ts = _carded.get(session_id)
+    if not ts:
+        return
+    for m in reversed(conversation_history or []):
+        if not isinstance(m, dict):
+            continue
+        # Only a real steer; Hermes' own user rows (length continuation, max-iterations summary) don't count.
+        if m.get("role") == "user" and m.get("display_kind") == "steer":
+            _carded.pop(session_id, None)
+            return
+        if m.get("role") == "tool" and ts in str(m.get("content")):
+            return
+
+
+def _drop_text_after_card(response_text=None, session_id=None, **_):
+    # ponytail: not hold_stream, so with streaming on the text still previews before this rewrite
+    if _carded.pop(session_id, None) is None:
+        return None
+    media = [line.strip() for line in (response_text or "").splitlines() if line.strip().startswith("MEDIA:")]
+    return "\n".join(media) or "[SILENT]"
 
 
 async def ack_link_click(ack, body, action):
@@ -180,3 +248,6 @@ def register(ctx):
         description=SCHEMA["description"], emoji="🗂️",
     )
     ctx.register_slack_action_handler(LINK_ACTION_RE, ack_link_click)
+    ctx.register_hook("pre_llm_call", _turn_start)
+    ctx.register_hook("pre_api_request", _steered_after_card)
+    ctx.register_hook("transform_llm_output", _drop_text_after_card)

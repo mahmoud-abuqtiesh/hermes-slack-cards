@@ -35,11 +35,11 @@ good = {"root": "c", "elements": {
 }}
 out = m.render(good)
 types = [b["type"] for b in out["blocks"]]
-assert types == ["header", "context", "layout", "actions", "context"], types
+assert types == ["header", "layout", "actions"], types  # subtitle and muted footer stripped
 assert out["blocks"][0]["text"]["text"] == "🟡 a.com backlog"
-rows = [[i["block"]["type"] for i in r["items"]] for r in out["blocks"][2]["rows"]]
+rows = [[i["block"]["type"] for i in r["items"]] for r in out["blocks"][1]["rows"]]
 assert rows == [["section"], ["data_visualization"], ["data_table"]], rows
-assert m.LINK_ACTION_RE.match(out["blocks"][3]["elements"][0]["action_id"])
+assert m.LINK_ACTION_RE.match(out["blocks"][2]["elements"][0]["action_id"])
 
 bad = {"root": "c", "elements": {"c": el("Card", {}, ["x"]), "x": el("Chart", {"title": "t", "chart": {
     "type": "bar", "categories": ["a"], "series": [{"name": "s", "values": [1, 2]}]}})}}
@@ -47,4 +47,44 @@ assert m.render(bad)["issues"], "invalid spec must return issues"
 assert "Button:" not in m.SCHEMA["description"].replace("LinkButton:", "")
 assert "slack_card" in m.slack_prompt_section({"platform": "slack"})
 assert m.slack_prompt_section({"platform": "discord"}) == ""
+# A turn that posted a card ends silent, keeping MEDIA lines; the next turn's answer is delivered.
+m._turn_start(session_id="s1")
+m._carded["s1"] = "111.222"  # what slack_card does after Slack accepts the card
+assert m._drop_text_after_card(response_text="Takeaway.", session_id="s1") == "[SILENT]"
+assert m._drop_text_after_card(response_text="Next answer.", session_id="s1") is None
+m._carded["s1"] = "111.222"
+assert m._drop_text_after_card(response_text="Summary.\nMEDIA:/output/inv.md", session_id="s1") == "MEDIA:/output/inv.md"
+m._carded["s2"] = "333.444"  # a card turn that ended without a final text must not silence the next turn
+m._turn_start(session_id="s2")
+assert m._drop_text_after_card(response_text="Answer.", session_id="s2") is None
+# A user message steered in after the card's tool result keeps the closing text.
+card_result = {"role": "tool", "content": '{"posted": true, "ts": "555.666"}'}
+m._carded["s3"] = "555.666"
+m._steered_after_card(session_id="s3", conversation_history=[{"role": "user"}, card_result])
+assert m._carded.get("s3") == "555.666", "the turn's own request must not count as steering"
+m._steered_after_card(session_id="s3", conversation_history=[card_result, {"role": "user", "content": "continue"}])
+assert m._carded.get("s3") == "555.666", "a synthetic user row is not a steer"
+m._steered_after_card(session_id="s3", conversation_history=[card_result, {"role": "user", "content": "and av?",
+                                                                            "display_kind": "steer"}])
+assert m._drop_text_after_card(response_text="av is fine.", session_id="s3") is None
+# No subtitle, no muted footer, plain table cells.
+fluff = {"root": "c", "elements": {
+    "c": el("Card", {"title": "RLS1 - 2 commits", "subtitle": "scope"}, ["t", "n"]),
+    "t": el("Table", {"caption": "Commits", "headers": ["Commit", "Summary"],
+                      "rows": [["`03d5e55b`", "**Fix** [D1](https://x.com/D1)"]]}),
+    "n": el("Text", {"content": "Source: Phabricator", "style": "muted"}),
+}}
+out = m.render(fluff)
+assert [b["type"] for b in out["blocks"]] == ["header", "layout"], out["blocks"]
+cells = [c["text"] for c in out["blocks"][1]["rows"][0]["items"][0]["block"]["rows"][1]]
+assert cells == ["03d5e55b", "Fix D1"], cells
+hooks = {}
+class Ctx:
+    def __getattr__(self, name):
+        return lambda *a, **k: None
+    def register_hook(self, name, cb, **k):
+        hooks[name] = cb
+m.register(Ctx())
+assert hooks == {"pre_llm_call": m._turn_start, "pre_api_request": m._steered_after_card,
+                 "transform_llm_output": m._drop_text_after_card}, hooks
 print("OK")

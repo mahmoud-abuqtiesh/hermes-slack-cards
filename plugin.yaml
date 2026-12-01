@@ -3,3 +3,7 @@ version: "0.1.0"
 description: slack_card tool - the agent posts native Slack cards (KPI tiles, charts, tables, link buttons) built from a json-render chat spec
 provides_tools:
   - slack_card
+provides_hooks:
+  - pre_llm_call
+  - pre_api_request
+  - transform_llm_output

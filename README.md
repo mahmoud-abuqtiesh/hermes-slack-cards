@@ -83,7 +83,20 @@ When a human has to act, put a bold "Next action: <owner> - <exact action>" line
 KPI tiles, charts and tables are grouped in one Block Kit `layout` so they share one width.
 Interactive buttons are left out on purpose: use Hermes' clarify tool for choices.
 
-The tool description the agent reads is the json-render catalog (`catalog-prompt.txt`, generated) plus card rules in `__init__.py`: no invented data, status emoji in the title, short chart labels, caveats inside the card, no follow-up message.
+The tool description the agent reads is the json-render catalog (`catalog-prompt.txt`, generated) plus card rules in `__init__.py`: no invented data, status emoji in the title, short chart labels, no subtitle or footer text, plain-text table cells, no follow-up message.
+
+## No text after a card
+
+Before merging, check the Hermes version: keeping the reply after a card silent needs Hermes commit 4ec713d189 (3 Nov 2026, first tag v0.23.1+canary.20261114T064334Z) or later with `display.suppress_warning_notifications: true`, or `allow_silence: true` under `platforms.slack.extra`.
+On an older Hermes, every card is followed by "The model returned only a silence marker", which is worse than the restatement.
+
+The card is the whole answer.
+When a turn posts a card, the plugin replaces that turn's closing text with Hermes' `[SILENT]` marker, so no plain-text restatement follows the card.
+`MEDIA:` lines in that text are kept, so an attached file still posts.
+When the user sends a message during the turn and Hermes steers it in after the card, the closing text answers it and is delivered.
+Hermes keeps a `[SILENT]` reply silent only where silence is allowed: everywhere with `allow_silence: true` under `platforms.slack.extra`, or in channels (not DMs) when `display.suppress_warning_notifications` is true.
+Elsewhere Hermes posts its "needed a reply" notice instead, so set one of them.
+With streaming on, the closing text still previews before it is dropped.
 
 ## Develop
 
