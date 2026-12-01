@@ -20,7 +20,7 @@ CARD_RULES = """\
 CARD RULES (these override the catalog where they differ):
 - Every number, name and link comes from a tool result in this conversation. Never invent or sample data.
 - Card title: a status emoji when the subject has a status (🟢 🟡 🔴), then the subject, and the time window when it matters. No subtitle.
-- Fields: 0-3 short headline KPIs that the chart or table does not already show. Never put the window, scope, coverage or data quality in Fields. Skip Fields when the chart or table says it all.
+- Fields: 0-3 headline numbers about the subject that the chart or table does not already show, such as `Queued now: 226`. Never the window, scope, coverage, sources or data quality, such as `Cells reporting: 3 (gl runs none)`. Skip Fields when the chart or table says it all.
 - Chart for a trend over time (line or area, at most 20 points) or a comparison across categories (bar); pie only for shares of a whole. At most 2 charts. Chart titles max 50 chars; category, series and segment labels max 20 chars, so abbreviate them in the chart and keep full names in the table.
 - Never put a Chart and a Table of the same numbers in one card. Pick the chart for a shape or comparison, the table for exact values; use both only when the table has other columns.
 - Table for row data, about 10 rows at most. Right-align numeric columns. Always set a `caption` of one to three words naming the rows, such as "Commits" or "Cells", never the card title or a sentence; without one Slack shows "Table". Cells are plain text: no backticks, bold or markdown links; put links in LinkButtons. Leave out columns that are mostly empty.
