@@ -70,15 +70,18 @@ assert m._carded.get("s3") == "555.666", "a synthetic user row is not a steer"
 m._steered_after_card(session_id="s3", conversation_history=[card_result, {"role": "user", "content": "and av?",
                                                                             "display_kind": "steer"}])
 assert m._drop_text_after_card(response_text="av is fine.", session_id="s3") is None
-# No subtitle, no muted footer, plain table cells.
+# No subtitle, no Text but the Next action line, plain table cells.
 fluff = {"root": "c", "elements": {
-    "c": el("Card", {"title": "RLS1 - 2 commits", "subtitle": "scope"}, ["t", "n"]),
+    "c": el("Card", {"title": "RLS1 - 2 commits", "subtitle": "scope"}, ["t", "x", "n", "a"]),
+    "x": el("Text", {"content": "All other queues are empty."}),
+    "a": el("Text", {"content": "*Next action: Mahmoud* - check the billing job."}),
     "t": el("Table", {"caption": "Commits", "headers": ["Commit", "Summary"],
                       "rows": [["`03d5e55b`", "**Fix** [D1](https://x.com/D1)"]]}),
     "n": el("Text", {"content": "Source: Phabricator", "style": "muted"}),
 }}
 out = m.render(fluff)
-assert [b["type"] for b in out["blocks"]] == ["header", "layout"], out["blocks"]
+assert [b["type"] for b in out["blocks"]] == ["header", "layout", "section"], out["blocks"]
+assert out["blocks"][2]["text"]["text"].startswith("*Next action: Mahmoud*"), out["blocks"][2]
 cells = [c["text"] for c in out["blocks"][1]["rows"][0]["items"][0]["block"]["rows"][1]]
 assert cells == ["03d5e55b", "Fix D1"], cells
 hooks = {}

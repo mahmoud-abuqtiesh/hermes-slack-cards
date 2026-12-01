@@ -83,7 +83,7 @@ When a human has to act, put a bold "Next action: <owner> - <exact action>" line
 KPI tiles, charts and tables are grouped in one Block Kit `layout` so they share one width.
 Interactive buttons are left out on purpose: use Hermes' clarify tool for choices.
 
-The tool description the agent reads is the json-render catalog (`catalog-prompt.txt`, generated) plus card rules in `__init__.py`: no invented data, status emoji in the title, short chart labels, no subtitle or footer text, plain-text table cells, no follow-up message.
+The tool description the agent reads is the json-render catalog (`catalog-prompt.txt`, generated) plus card rules in `__init__.py`: no invented data, status emoji in the title, short chart labels, no subtitle and no text but a Next action line, plain-text table cells, no follow-up message.
 
 ## No text after a card
 

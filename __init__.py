@@ -27,7 +27,7 @@ CARD RULES (these override the catalog where they differ):
 - Numbers are human-scaled: 594M, 1.5 s, 12.7k, not 593,755,017.
 - If data retrieval failed or was partial, say so in the title (🟡 Inconclusive) and never show a healthy status on missing data.
 - LinkButtons point at the exact item (dashboard panel, error, ticket, commit), not a homepage. At most 4.
-- No subtitle and no muted or footer Text: no sources, scope, method, link explanations or caveats.
+- No subtitle and no Text except one bold `Next action: <owner> - <action>` line: no captions, summaries, sources, scope, method, link explanations or caveats.
 - Call the tool as your first action, with no text before it; if you call more tools after the card, write no text with them, since that text posts as its own message. The card is the whole answer: after it posts, your final reply is only its MEDIA: lines when you attach a file, otherwise exactly [SILENT]; any other text is dropped. Only a new message from the user after the card gets a text answer."""
 
 SCHEMA = {
@@ -123,6 +123,10 @@ MEDIA_TAG_RE = re.compile(r"MEDIA:\S+")
 MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
 
 
+def _is_next_action(text):
+    return isinstance(text, str) and text.lstrip(" *_").lower().startswith("next action:")
+
+
 def _plain_cells(v):
     if isinstance(v, list):
         return [_plain_cells(x) for x in v]
@@ -142,15 +146,15 @@ def render(spec):
         props["title"] = plain_title(props["title"])
     # ponytail: the card rules forbid these, but a weak model writes them anyway; strip, don't reject
     props.pop("subtitle", None)
-    muted = {k for k, e in elements.items() if isinstance(e, dict) and e.get("type") == "Text"
-             and (e.get("props") or {}).get("style") == "muted"}
-    for k in muted:
+    dropped = {k for k, e in elements.items() if isinstance(e, dict) and e.get("type") == "Text"
+             and not _is_next_action((e.get("props") or {}).get("content"))}
+    for k in dropped:
         del elements[k]
     for e in elements.values():
         if not isinstance(e, dict):
             continue
-        if muted and isinstance(e.get("children"), list):
-            e["children"] = [c for c in e["children"] if c not in muted]
+        if dropped and isinstance(e.get("children"), list):
+            e["children"] = [c for c in e["children"] if c not in dropped]
         if e.get("type") == "Table":
             t = e.get("props") or {}
             # data_table cells are raw_text: markdown shows literally
