@@ -118,6 +118,8 @@ def plain_title(title):
     return SLACK_LINK_RE.sub(lambda m: m.group(2) or m.group(1), title)
 
 
+DM_CHAT_TYPES = ("dm", "private", "direct", "")  # gateway/run_config_loaders.py _DM_CHAT_TYPES
+MEDIA_TAG_RE = re.compile(r"MEDIA:\S+")
 MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
 
 
@@ -182,7 +184,9 @@ def slack_card(args, session_id=None, **kw):
         )
     except SlackApiError as e:
         return tool_error(f"Slack rejected the card: {e.response.get('error')} {e.response.get('errors') or ''}")
-    if session_id:
+    # Hermes keeps [SILENT] quiet only in shared chats; in a DM (or an unclassified chat) it would post its
+    # "only a silence marker" notice instead, so there the closing text is left alone.
+    if session_id and get_session_env("HERMES_SESSION_CHAT_TYPE") not in DM_CHAT_TYPES:
         _carded[session_id] = resp["ts"]
     return tool_result({"posted": True, "ts": resp["ts"], "channel": channel})
 
@@ -221,7 +225,7 @@ def _drop_text_after_card(response_text=None, session_id=None, **_):
     # ponytail: not hold_stream, so with streaming on the text still previews before this rewrite
     if _carded.pop(session_id, None) is None:
         return None
-    media = [line.strip() for line in (response_text or "").splitlines() if line.strip().startswith("MEDIA:")]
+    media = MEDIA_TAG_RE.findall(response_text or "")
     return "\n".join(media) or "[SILENT]"
 
 

@@ -54,6 +54,9 @@ assert m._drop_text_after_card(response_text="Takeaway.", session_id="s1") == "[
 assert m._drop_text_after_card(response_text="Next answer.", session_id="s1") is None
 m._carded["s1"] = "111.222"
 assert m._drop_text_after_card(response_text="Summary.\nMEDIA:/output/inv.md", session_id="s1") == "MEDIA:/output/inv.md"
+m._carded["s1"] = "111.222"
+assert m._drop_text_after_card(response_text="See MEDIA:/output/a.md and MEDIA:/output/b.png.", session_id="s1") \
+    == "MEDIA:/output/a.md\nMEDIA:/output/b.png."
 m._carded["s2"] = "333.444"  # a card turn that ended without a final text must not silence the next turn
 m._turn_start(session_id="s2")
 assert m._drop_text_after_card(response_text="Answer.", session_id="s2") is None

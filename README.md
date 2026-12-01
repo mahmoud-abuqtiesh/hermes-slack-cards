@@ -92,7 +92,8 @@ On an older Hermes, every card is followed by "The model returned only a silence
 
 The card is the whole answer.
 When a turn posts a card, the plugin replaces that turn's closing text with Hermes' `[SILENT]` marker, so no plain-text restatement follows the card.
-`MEDIA:` lines in that text are kept, so an attached file still posts.
+`MEDIA:` tags in that text are kept, so an attached file still posts.
+In a DM the closing text is left alone, because Hermes keeps `[SILENT]` quiet only in shared channels and would otherwise post its "only a silence marker" notice after every card.
 When the user sends a message during the turn and Hermes steers it in after the card, the closing text answers it and is delivered.
 Hermes keeps a `[SILENT]` reply silent only where silence is allowed: everywhere with `allow_silence: true` under `platforms.slack.extra`, or in channels (not DMs) when `display.suppress_warning_notifications` is true.
 Elsewhere Hermes posts its "needed a reply" notice instead, so set one of them.
