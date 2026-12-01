@@ -55,8 +55,8 @@ assert m._drop_text_after_card(response_text="Next answer.", session_id="s1") is
 m._carded["s1"] = "111.222"
 assert m._drop_text_after_card(response_text="Summary.\nMEDIA:/output/inv.md", session_id="s1") == "MEDIA:/output/inv.md"
 m._carded["s1"] = "111.222"
-assert m._drop_text_after_card(response_text="See MEDIA:/output/a.md and MEDIA:/output/b.png.", session_id="s1") \
-    == "MEDIA:/output/a.md\nMEDIA:/output/b.png."
+assert m._drop_text_after_card(response_text="See MEDIA:/output/a.md and MEDIA: /output/deploy review.md.",
+                               session_id="s1") == "MEDIA:/output/a.md\nMEDIA:/output/deploy review.md"
 m._carded["s2"] = "333.444"  # a card turn that ended without a final text must not silence the next turn
 m._turn_start(session_id="s2")
 assert m._drop_text_after_card(response_text="Answer.", session_id="s2") is None
@@ -84,6 +84,17 @@ assert [b["type"] for b in out["blocks"]] == ["header", "layout", "section"], ou
 assert out["blocks"][2]["text"]["text"].startswith("*Next action: Mahmoud*"), out["blocks"][2]
 cells = [c["text"] for c in out["blocks"][1]["rows"][0]["items"][0]["block"]["rows"][1]]
 assert cells == ["03d5e55b", "Fix D1"], cells
+# Every Next action spelling survives; plain text does not.
+for line in ("Next action: x", "*Next action: x*", "**Next action**: x", "*Next action*: x", "_Next action:_ x",
+             "👉 Next action: x", ":point_right: *Next action:* x"):
+    assert m._is_next_action(line), line
+assert not m._is_next_action("Watching until 10:18 UTC")
+# A card whose content is only text (an inconclusive result, a status note) is refused, so the model answers in text.
+for body in ({"t": el("Text", {"content": "Rollbar timed out, so the window is unchecked."})},
+             {"t": el("Text", {"content": "*Next action: Mahmoud* - rerun the check."})}):
+    only_text = {"root": "c", "elements": {"c": el("Card", {"title": "🟡 Inconclusive"}, list(body)), **body}}
+    issues = m.render(only_text).get("issues")
+    assert issues and "plain text" in issues[0], issues
 hooks = {}
 class Ctx:
     def __getattr__(self, name):

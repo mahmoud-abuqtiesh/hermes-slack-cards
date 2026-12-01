@@ -27,7 +27,7 @@ CARD RULES (these override the catalog where they differ):
 - Numbers are human-scaled: 594M, 1.5 s, 12.7k, not 593,755,017.
 - If data retrieval failed or was partial, say so in the title (🟡 Inconclusive) and never show a healthy status on missing data.
 - LinkButtons point at the exact item (dashboard panel, error, ticket, commit), not a homepage. At most 4.
-- No subtitle and no Text except one bold `Next action: <owner> - <action>` line: no captions, summaries, sources, scope, method, link explanations or caveats.
+- No subtitle and no Text except one bold `Next action: <owner> - <action>` line: no captions, summaries, sources, scope, method, link explanations or caveats. A card needs a chart, table or KPI fields; an answer that is only text is a plain reply, not a card.
 - Call the tool as your first action, with no text before it; if you call more tools after the card, write no text with them, since that text posts as its own message. The card is the whole answer: after it posts, your final reply is only its MEDIA: lines when you attach a file, otherwise exactly [SILENT]; any other text is dropped. Only a new message from the user after the card gets a text answer."""
 
 SCHEMA = {
@@ -119,12 +119,17 @@ def plain_title(title):
 
 
 DM_CHAT_TYPES = ("dm", "private", "direct", "")  # gateway/run_config_loaders.py _DM_CHAT_TYPES
-MEDIA_TAG_RE = re.compile(r"MEDIA:\S+")
 MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
 
 
+# Elements that carry a card's content; without one, the card is just text and belongs in a plain reply.
+CONTENT_TYPES = {"Chart", "Table", "Field", "Image"}
+
+
 def _is_next_action(text):
-    return isinstance(text, str) and text.lstrip(" *_").lower().startswith("next action:")
+    # "**Next action**:", "*Next action:*", "👉 Next action:" and ":point_right: Next action:" all count.
+    return isinstance(text, str) and re.sub(r"^(?:[^A-Za-z:]|:[A-Za-z0-9+-]*:?)+", "",
+                                            text.replace("*", "").replace("_", "")).lower().startswith("next action")
 
 
 def _plain_cells(v):
@@ -150,6 +155,9 @@ def render(spec):
              and not _is_next_action((e.get("props") or {}).get("content"))}
     for k in dropped:
         del elements[k]
+    if not any(isinstance(e, dict) and e.get("type") in CONTENT_TYPES for e in elements.values()):
+        return {"issues": ["a card needs a chart, table or KPI fields, and text alone is dropped from cards; "
+                           "answer in plain text instead of a card"]}
     for e in elements.values():
         if not isinstance(e, dict):
             continue
@@ -229,7 +237,9 @@ def _drop_text_after_card(response_text=None, session_id=None, **_):
     # ponytail: not hold_stream, so with streaming on the text still previews before this rewrite
     if _carded.pop(session_id, None) is None:
         return None
-    media = MEDIA_TAG_RE.findall(response_text or "")
+    # Hermes' own MEDIA tag pattern: a space after the colon, quotes and paths with spaces all count.
+    from gateway.platforms.base import MEDIA_TAG_CLEANUP_RE
+    media = ["MEDIA:" + m.group("path") for m in MEDIA_TAG_CLEANUP_RE.finditer(response_text or "")]
     return "\n".join(media) or "[SILENT]"
 
 
