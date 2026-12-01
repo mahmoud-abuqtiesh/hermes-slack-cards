@@ -5,6 +5,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, os.getcwd())
 here = os.path.dirname(os.path.abspath(__file__))
@@ -53,10 +54,19 @@ m._carded["s1"] = "111.222"  # what slack_card does after Slack accepts the card
 assert m._drop_text_after_card(response_text="Takeaway.", session_id="s1") == "[SILENT]"
 assert m._drop_text_after_card(response_text="Next answer.", session_id="s1") is None
 m._carded["s1"] = "111.222"
-assert m._drop_text_after_card(response_text="Summary.\nMEDIA:/output/inv.md", session_id="s1") == "MEDIA:/output/inv.md"
+assert m._drop_text_after_card(response_text="Summary.\nMEDIA:/output/inv.md", session_id="s1") == 'MEDIA:"/output/inv.md"'
 m._carded["s1"] = "111.222"
 assert m._drop_text_after_card(response_text="See MEDIA:/output/a.md and MEDIA: /output/deploy review.md.",
-                               session_id="s1") == "MEDIA:/output/a.md\nMEDIA:/output/deploy review.md"
+                               session_id="s1") == 'MEDIA:"/output/a.md"\nMEDIA:"/output/deploy review.md"'
+# Unknown-extension and extension-less files Hermes would deliver are kept too.
+d = tempfile.mkdtemp()
+for name in ("run.log", "Caddyfile"):
+    open(os.path.join(d, name), "w").write("x")
+m._carded["s1"] = "111.222"
+kept = m._drop_text_after_card(response_text=f"See MEDIA:{d}/run.log and MEDIA:{d}/Caddyfile", session_id="s1")
+assert kept == f'MEDIA:"{d}/run.log"\nMEDIA:"{d}/Caddyfile"', kept
+from gateway.platforms.base import BasePlatformAdapter
+assert [p for p, _ in BasePlatformAdapter.extract_media(kept)[0]] == [f"{d}/run.log", f"{d}/Caddyfile"]
 m._carded["s2"] = "333.444"  # a card turn that ended without a final text must not silence the next turn
 m._turn_start(session_id="s2")
 assert m._drop_text_after_card(response_text="Answer.", session_id="s2") is None

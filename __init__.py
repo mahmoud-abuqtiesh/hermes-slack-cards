@@ -28,7 +28,7 @@ CARD RULES (these override the catalog where they differ):
 - If data retrieval failed or was partial, say so in the title (🟡 Inconclusive) and never show a healthy status on missing data.
 - LinkButtons point at the exact item (dashboard panel, error, ticket, commit), not a homepage. At most 4.
 - No subtitle and no Text except one bold `Next action: <owner> - <action>` line: no captions, summaries, sources, scope, method, link explanations or caveats. A card needs a chart, table or KPI fields; an answer that is only text is a plain reply, not a card.
-- Call the tool as your first action, with no text before it; if you call more tools after the card, write no text with them, since that text posts as its own message. The card is the whole answer: after it posts, your final reply is only its MEDIA: lines when you attach a file, otherwise exactly [SILENT]; any other text is dropped. Only a new message from the user after the card gets a text answer."""
+- Call the tool as your first action, with no text before it; if you call more tools after the card, write no text with them, since that text posts as its own message. The card is the whole answer. In a channel, after it posts, your final reply is only its MEDIA: lines when you attach a file, otherwise exactly [SILENT]; any other text is dropped. In a DM or group DM, close with one short sentence that does not repeat the card. Only a new message from the user after the card gets a text answer."""
 
 SCHEMA = {
     "name": "slack_card",
@@ -56,7 +56,8 @@ PROMPT_SECTION = (
     "## Slack cards\n"
     "On Slack you can post a native card with the `slack_card` tool (via `tool_call`; read its description "
     "with `tool_describe` first): KPI tiles, charts, a table and link buttons. Use it for structured, scannable "
-    "answers and whenever the user asks for a card. The card is the whole answer: after it posts, your final reply is exactly [SILENT]."
+    "answers and whenever the user asks for a card. The card is the whole answer: in a channel, your final reply after it is exactly [SILENT]; "
+    "in a DM or group DM, one short sentence that does not repeat the card."
 )
 
 LINK_ACTION_RE = re.compile(r"^link-")
@@ -237,9 +238,9 @@ def _drop_text_after_card(response_text=None, session_id=None, **_):
     # ponytail: not hold_stream, so with streaming on the text still previews before this rewrite
     if _carded.pop(session_id, None) is None:
         return None
-    # Hermes' own MEDIA tag pattern: a space after the colon, quotes and paths with spaces all count.
-    from gateway.platforms.base import MEDIA_TAG_CLEANUP_RE
-    media = ["MEDIA:" + m.group("path") for m in MEDIA_TAG_CLEANUP_RE.finditer(response_text or "")]
+    # Keep exactly the files Hermes would deliver from this text (spaced, quoted, unknown-extension paths).
+    from gateway.platforms.base import BasePlatformAdapter
+    media = [f'MEDIA:"{path}"' for path, _ in BasePlatformAdapter.extract_media(response_text or "")[0]]
     return "\n".join(media) or "[SILENT]"
 
 
