@@ -56,8 +56,9 @@ PROMPT_SECTION = (
     "## Slack cards\n"
     "On Slack you can post a native card with the `slack_card` tool (via `tool_call`; read its description "
     "with `tool_describe` first): KPI tiles, charts, a table and link buttons. Use it for structured, scannable "
-    "answers and whenever the user asks for a card. The card is the whole answer: in a channel, your final reply after it is exactly [SILENT]; "
-    "in a DM or group DM, one short sentence that does not repeat the card."
+    "answers and whenever the user asks for a card. The card is the whole answer: in a channel, your final reply after it is only "
+    "its MEDIA: lines when you attach a file, otherwise exactly [SILENT]; in a DM or group DM, one short sentence that does not "
+    "repeat the card."
 )
 
 LINK_ACTION_RE = re.compile(r"^link-")
