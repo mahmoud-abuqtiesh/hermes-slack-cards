@@ -85,6 +85,11 @@ Interactive buttons are left out on purpose: use Hermes' clarify tool for choice
 
 The tool description the agent reads is the json-render catalog (`catalog-prompt.txt`, generated) plus card rules in `__init__.py`: no invented data, status emoji in the title, short chart labels, no subtitle and no text but a Next action line, plain-text table cells, no follow-up message.
 
+## Hermes version
+
+The plugin needs Hermes v0.23.6 or later: it registers `slack_card` in its own `slack_cards` toolset with `default_platforms=("slack",)`, which older Hermes rejects.
+From v0.23.6 a plugin tool in a platform bundle such as `hermes-slack` reaches no session, because Hermes never enables a `hermes-<platform>` bundle by name.
+
 ## No text after a card
 
 Before merging, check the Hermes version: keeping the reply after a card silent needs Hermes commit 4ec713d189 (3 Nov 2026, first tag v0.23.1+canary.20261114T064334Z) or later with `display.suppress_warning_notifications: true`, or `allow_silence: true` under `platforms.slack.extra`.

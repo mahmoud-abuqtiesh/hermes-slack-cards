@@ -266,9 +266,11 @@ def _on_slack_connect(native, adapter):
 def register(ctx):
     ctx.register_platform_handler("slack", _on_slack_connect)
     ctx.register_system_prompt_section("slack-cards", slack_prompt_section)
+    # Own toolset: from Hermes v0.23.6 a tool added to a core toolset such as hermes-slack follows that
+    # toolset, and the hermes-<platform> bundles are never enabled by name, so it reached no session.
     ctx.register_tool(
-        name="slack_card", toolset="hermes-slack", schema=SCHEMA, handler=slack_card,
-        description=SCHEMA["description"], emoji="🗂️",
+        name="slack_card", toolset="slack_cards", schema=SCHEMA, handler=slack_card,
+        description=SCHEMA["description"], emoji="🗂️", default_platforms=("slack",),
     )
     ctx.register_slack_action_handler(LINK_ACTION_RE, ack_link_click)
     ctx.register_hook("pre_llm_call", _turn_start)
